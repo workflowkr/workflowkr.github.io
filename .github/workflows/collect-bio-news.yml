@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bio-news-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   collect:
     runs-on: ubuntu-latest
@@ -44,15 +48,66 @@ jobs:
           key: news-ai-covers-${{ hashFiles('experiments/v4/scripts/render-news-covers.py') }}-${{ github.run_id }}
           restore-keys: news-ai-covers-${{ hashFiles('experiments/v4/scripts/render-news-covers.py') }}-
       - name: Generate AI covers for review
+        id: generate_covers
         if: steps.image_config.outputs.enabled == 'true'
+        continue-on-error: true
         env:
           NEWS_IMAGE_API_KEY: ${{ secrets.NEWS_IMAGE_API_KEY }}
         run: python3 experiments/v4/scripts/render-news-covers.py "$RUNNER_TEMP/bio-news-candidates.json" "$RUNNER_TEMP/news-covers" "$RUNNER_TEMP/news-cover-cache"
       - name: Save covers for editors
-        if: steps.image_config.outputs.enabled == 'true'
+        if: steps.generate_covers.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
           name: bio-news-covers
           path: ${{ runner.temp }}/news-covers/
           if-no-files-found: error
           retention-days: 14
+      - name: Prepare v4 card changes
+        id: card_changes
+        env:
+          AI_COVERS_READY: ${{ steps.generate_covers.outcome == 'success' }}
+        run: |
+          covers_dir="$RUNNER_TEMP/news-covers"
+          if [[ "$AI_COVERS_READY" != 'true' ]]; then
+            covers_dir="$RUNNER_TEMP/no-news-covers"
+          fi
+          python3 experiments/v4/scripts/propose-news-cards.py experiments/v4/web.html "$RUNNER_TEMP/bio-news-candidates.json" "$covers_dir"
+          git add -A -- experiments/v4/web.html experiments/v4/assets
+          if git diff --cached --quiet; then
+            echo 'No newer v4 cards to propose.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            git diff --cached --check
+            git diff --cached --binary > "$RUNNER_TEMP/v4-news-proposal.patch"
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save the proposed changes for editors
+        if: steps.card_changes.outputs.changed == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: v4-news-proposal
+          path: ${{ runner.temp }}/v4-news-proposal.patch
+          if-no-files-found: error
+          retention-days: 14
+      - name: Open a v4 news review PR
+        if: steps.card_changes.outputs.changed == 'true' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ secrets.NEWS_PR_TOKEN }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::warning::NEWS_PR_TOKEN is not configured. The proposed card changes are available as a workflow artifact.'
+            exit 0
+          fi
+          open_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --state open --limit 100 \
+            --json headRefName,url --jq '[.[] | select(.headRefName | startswith("automation/v4-news-"))][0].url // ""')
+          if [[ -n "$open_pr" ]]; then
+            printf 'A v4 news PR is already open: %s\n' "$open_pr" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="automation/v4-news-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git -c user.name='WorkflowKR News' -c user.email='github-actions[bot]@users.noreply.github.com' commit -m 'chore: propose a v4 news refresh'
+          gh auth setup-git --hostname github.com
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" --head "$branch" \
+            --title 'v4 새 소식 업데이트 제안' \
+            --body '공개 뉴스 후보로 만든 검토용 업데이트입니다. 원문 제목·링크와 표지를 확인한 뒤 병합해 주세요. 개별 표지가 없는 카드는 분류별 기본 표지를 사용합니다. 병합하면 GitHub Pages에 반영됩니다.'
