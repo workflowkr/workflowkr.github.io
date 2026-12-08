@@ -2,7 +2,7 @@ name: Collect Bioinformatics News
 
 on:
   schedule:
-    - cron: '17 0 * * *'
+    - cron: '17 20 * * *' # 05:17 KST the following day
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - name: Check out the collector
         uses: actions/checkout@v6
@@ -25,4 +25,34 @@ jobs:
         with:
           name: bio-news-candidates
           path: ${{ runner.temp }}/bio-news-candidates.json
+          retention-days: 14
+      - name: Check image generation configuration
+        id: image_config
+        env:
+          NEWS_IMAGE_API_KEY: ${{ secrets.NEWS_IMAGE_API_KEY }}
+        run: |
+          if [[ -n "$NEWS_IMAGE_API_KEY" ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::NEWS_IMAGE_API_KEY is not configured. News candidates were collected, but AI covers were skipped.'
+          fi
+      - name: Reuse existing AI covers
+        if: steps.image_config.outputs.enabled == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/news-cover-cache
+          key: news-ai-covers-${{ hashFiles('experiments/v4/scripts/render-news-covers.py') }}-${{ github.run_id }}
+          restore-keys: news-ai-covers-${{ hashFiles('experiments/v4/scripts/render-news-covers.py') }}-
+      - name: Generate AI covers for review
+        if: steps.image_config.outputs.enabled == 'true'
+        env:
+          NEWS_IMAGE_API_KEY: ${{ secrets.NEWS_IMAGE_API_KEY }}
+        run: python3 experiments/v4/scripts/render-news-covers.py "$RUNNER_TEMP/bio-news-candidates.json" "$RUNNER_TEMP/news-covers" "$RUNNER_TEMP/news-cover-cache"
+      - name: Save covers for editors
+        if: steps.image_config.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: bio-news-covers
+          path: ${{ runner.temp }}/news-covers/
+          if-no-files-found: error
           retention-days: 14

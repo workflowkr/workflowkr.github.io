@@ -16,7 +16,9 @@ GitHub Pages 배포에서는 확정본을 기본 주소에, v4 시안을 `/exper
 
 ## 바이오인포매틱스 새 소식
 
-**Collect Bioinformatics News** 작업이 매일 오전 9시 17분(한국 시간)에 NCBI Insights, Nextflow·nf-core 릴리스, Europe PMC에서 제목·날짜·원문 주소를 수집합니다. Europe PMC에 응답 문제가 있으면 PubMed에서 논문 후보를 가져옵니다. **Actions**에서 직접 실행하거나 실행 결과의 `bio-news-candidates` 파일을 받아 확인할 수 있습니다.
+**Collect Bioinformatics News** 작업이 매일 오전 5시 17분(한국 시간)에 NCBI Insights, Nextflow·nf-core 릴리스, Europe PMC에서 제목·날짜·원문 주소를 수집하도록 예약되어 있습니다. Europe PMC에 응답 문제가 있으면 PubMed에서 논문 후보를 가져옵니다. 실행 결과는 `bio-news-candidates`(후보 JSON)에 저장됩니다. **Actions**에서 직접 실행할 수도 있습니다.
+
+저장소의 **Settings → Secrets and variables → Actions**에 `NEWS_IMAGE_API_KEY`로 이미지 생성이 가능한 OpenAI API 키를 등록하면, 같은 실행에서 데이터·도구·논문 분류별 최신 후보 최대 한 건의 AI 일러스트를 생성합니다. 이미 만든 표지는 캐시가 남아 있을 때 재사용합니다. 검토용 WebP 표지와 원문 목록은 실행 결과의 `bio-news-covers`에서 확인할 수 있습니다. 키가 비어 있으면 후보 수집까지 진행합니다. 홈 카드 반영은 별도 편집과 배포를 거칩니다.
 
 뉴스 카드는 `experiments/v4/web.html`의 `bioNewsCovers`에서 편집합니다. 각 카드에 제목, 요약, 분석에 참고할 점, 원문 링크를 넣고 고유한 `data-news-id`를 지정합니다. 화면에서 카드를 좌우로 끌거나 이전·다음 버튼으로 넘길 수 있습니다. 카드 편집은 GitHub Pages 배포 작업으로 반영합니다. 표지 이미지는 각 소식의 주제를 표현한 일러스트입니다.
 
