@@ -1,6 +1,11 @@
 name: Deploy WorkflowKR website
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'experiments/v4/web.html'
+      - 'experiments/v4/assets/**'
   workflow_dispatch:
 
 permissions:

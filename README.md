@@ -20,7 +20,9 @@ GitHub Pages 배포에서는 확정본을 기본 주소에, v4 시안을 `/exper
 
 저장소의 **Settings → Secrets and variables → Actions**에 `NEWS_IMAGE_API_KEY`로 이미지 생성이 가능한 OpenAI API 키를 등록하면, 같은 실행에서 데이터·도구·논문 분류별 최신 후보 최대 한 건의 AI 일러스트를 생성합니다. 이미 만든 표지는 캐시가 남아 있을 때 재사용합니다. 검토용 WebP 표지와 원문 목록은 실행 결과의 `bio-news-covers`에서 확인할 수 있습니다. 키가 비어 있으면 후보 수집까지 진행합니다. 홈 카드 반영은 별도 편집과 배포를 거칩니다.
 
-뉴스 카드는 `experiments/v4/web.html`의 `bioNewsCovers`에서 편집합니다. 각 카드에 제목, 요약, 분석에 참고할 점, 원문 링크를 넣고 고유한 `data-news-id`를 지정합니다. 화면에서 카드를 좌우로 끌거나 이전·다음 버튼으로 넘길 수 있습니다. 카드 편집은 GitHub Pages 배포 작업으로 반영합니다. 표지 이미지는 각 소식의 주제를 표현한 일러스트입니다.
+뉴스 워크플로는 분류별로 현재 카드보다 새 후보가 있으면 `experiments/v4/web.html`과 검토용 표지 파일의 변경을 준비합니다. 기사 제목은 원문을 사용하며, 개별 표지를 생성하지 못한 경우 분류별 기본 표지를 표시합니다. `v4-news-proposal` 결과 파일에서 변경 내용을 확인할 수 있습니다.
+
+같은 저장소의 **Settings → Secrets and variables → Actions**에 `NEWS_PR_TOKEN`을 등록하면 열려 있는 자동 뉴스 PR이 없을 때 검토용 PR을 엽니다. 토큰은 `workflowkr/workflowkr.github.io`에 한정한 fine-grained 토큰을 사용하며 **Contents: Read and write**, **Pull requests: Read and write** 권한이 필요합니다. 운영진이 원문, 문구, 이미지와 링크를 확인하고 병합하면 `experiments/v4/web.html` 또는 `experiments/v4/assets/`의 변경이 GitHub Pages 배포를 시작합니다. [GitHub 토큰 설정 안내](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 
 ## AWS S3 및 CloudFront 배포
 
