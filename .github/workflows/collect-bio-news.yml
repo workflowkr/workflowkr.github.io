@@ -2,7 +2,7 @@ name: Collect Bioinformatics News
 
 on:
   schedule:
-    - cron: '17 0 * * *'
+    - cron: '17 20 * * *' # 05:17 KST the following day
   workflow_dispatch:
 
 permissions:
@@ -19,10 +19,19 @@ jobs:
           persist-credentials: false
       - name: Collect news candidates
         run: python3 experiments/v4/scripts/collect-bio-news.py "$RUNNER_TEMP/bio-news-candidates.json"
+      - name: Generate covers for review
+        run: python3 experiments/v4/scripts/render-news-covers.py "$RUNNER_TEMP/bio-news-candidates.json" "$RUNNER_TEMP/news-covers"
       - name: Save candidates for editors
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
           name: bio-news-candidates
           path: ${{ runner.temp }}/bio-news-candidates.json
+          retention-days: 14
+      - name: Save covers for editors
+        uses: actions/upload-artifact@v6
+        with:
+          name: bio-news-covers
+          path: ${{ runner.temp }}/news-covers/
+          if-no-files-found: error
           retention-days: 14
